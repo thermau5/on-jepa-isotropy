@@ -32,7 +32,7 @@ pip install numpy scipy pandas matplotlib scikit-learn pyyaml torch torchvision 
 
 ## Reproducing the paper
 
-The commands below produce every figure and Table 1 of the paper. Run them from the repository root and in order, because later steps read the CSVs of earlier ones. CSVs go to `results/` and figures to `figures/`. Figure 8 uses 128 paired draws (seeds 0 to 127). The other sweeps use seeds 0 to 9, and the completion figures use seed 0.
+To reproduce every figure and Table 1, run these commands in order from the repository root. Later steps read the CSVs that earlier steps write to `results/`, and the figures end up in `figures/`. We average most sweeps over ten seeds and Figure 8 over 128. The completion figures show seed 0.
 
 ```bash
 # 1. Synthetic experiments (Figures 1 and 3 to 10)
@@ -53,7 +53,7 @@ python -m plots.plot_jepa_diagnostics  # Figures 14 to 17
 python -m plots.plot_jepa_samples      # Figures 2 and 11 to 13
 ```
 
-The synthetic experiments and the 8×8 digits sweep run on a CPU. The MNIST and CIFAR experiments download their data into `data/` on first use and run on a GPU. We ran them on one NVIDIA RTX 4090 with Python 3.13 and PyTorch 2.11. The 8×8 digits sweep trains 340 models. Each MNIST and CIFAR sweep trains 190 models (no regularization and three regularized objectives at six weights, over ten seeds) at 13 to 17 s per model, so it takes under an hour.
+A CPU is enough for the synthetic experiments and the 8×8 digits. MNIST and CIFAR need a GPU and download their data into `data/` on first use. Each of these sweeps takes under an hour on one RTX 4090. We used Python 3.13 and PyTorch 2.11.
 
 | Paper item | Data | Script |
 |------------|------|--------|
@@ -71,11 +71,11 @@ The synthetic experiments and the 8×8 digits sweep run on a CPU. The MNIST and 
 | Figures 11 to 13, 8×8 digits, CIFAR-10 and CIFAR-100 completions | retrains each objective at seed 0 | `plots.plot_jepa_samples` |
 | Figures 14 to 17, regularizer diagnostics | `results/exp_jepa_{task}_cca.csv`, `results/exp_jepa_shape.csv` | `plots.plot_jepa_diagnostics` |
 
-Table 1 summarizes `results/exp_jepa_{task}_cca.csv`. For each regularized objective, we keep the weight with the lowest mean validation latent risk (`table1_runs` in `plots/plot_jepa_diagnostics.py`). We then report the mean and standard error over seeds of `latent_test_mse` (latent risk), `latent_gap` (test–train gap), `pixel_test_mse` and `fg_mse` (pixel and FG MSE, in units of 10⁻²) and `train_seconds` (time). Tables 2 and 3 list the settings in `configs/` and the models in `experiments/`.
+For Table 1, we pick the weight of each regularizer by its mean validation latent risk (`table1_runs` in `plots/plot_jepa_diagnostics.py`) and report the mean and standard error over seeds. The columns come from `latent_test_mse`, `latent_gap`, `pixel_test_mse`, `fg_mse` and `train_seconds`, with both pixel errors in units of 10⁻². Tables 2 and 3 list the settings and the models.
 
 ## Lean proofs
 
-`lean/` contains a Lean 4 proof of the statement of every numbered result. `lean/README.md` maps each result to its theorem. The build needs [elan](https://github.com/leanprover/elan) and about 10 GB of free memory.
+Every numbered result also has a Lean 4 proof. To find the theorem for a given result, see `lean/README.md`. You need [elan](https://github.com/leanprover/elan) and about 10 GB of free memory to build it.
 
 ```bash
 cd lean
