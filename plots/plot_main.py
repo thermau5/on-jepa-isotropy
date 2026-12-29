@@ -461,10 +461,21 @@ def plot_post_saturation_frame(
 ) -> None:
     configure_matplotlib()
     frame = theorem_noise_levels(frame, "K")
-    frame["half_gap"] = 0.5 * np.sqrt(frame["kappa_sq"])
-    # Proposition 3.11: excess risk at most 7 L rho_bar^2 / kappa_K^2 under the half-gap condition.
-    frame["excess_risk_bound"] = 7.0 * frame["lipschitz"] * frame["rho_bar"] ** 2 / frame["kappa_sq"]
+    if not (frame["rho_n"] <= 1).all() or not (frame["sigma_r_next"] <= 1e-10 * frame["sigma_r"]).all():
+        raise ValueError("Proposition 3.11 requires rho_n <= 1 and zero spectral tail")
+    # Eq. (3.10) uses the per-K maxima of rho_hat and eps_hat across seeds.
+    frame["excess_risk_bound"] = 5.0 * frame["lipschitz"] * frame["rho_bar"] ** 2
     frame["risk_bound"] = frame["oracle_risk"] + frame["excess_risk_bound"]
+    # The moment experiment records sum(sigma_i**2) / sigma_1**2.
+    frame["effective_rank"] = frame["oracle_effdim"]
+    d = frame["rank"].iloc[0]
+    if frame["rank"].nunique() != 1 or not frame["effective_rank"].between(1 - 1e-10, d + 1e-10).all():
+        raise ValueError("Panel (c) requires a fixed positive rank d and 1 <= r(H_K) <= d")
+    frame["trace_per_target"] = frame["lambda_top"] * frame["effective_rank"] / frame["K"]
+    frame["normalized_excess"] = frame["excess_risk"] / frame["trace_per_target"]
+    frame["rank_factor"] = d / frame["effective_rank"]
+    if not np.allclose(frame["lipschitz"], frame["trace_per_target"] * frame["rank_factor"]):
+        raise ValueError("Inconsistent L in Remark 3.13")
     summary = mean_sem(
         frame,
         "K",
@@ -475,9 +486,14 @@ def plot_post_saturation_frame(
             "lambda_r_hat",
             "kappa_sq",
             "kappa_sq_hat",
-            "s_perturbation",
+            "rho_hat",
+            "rho_n",
+            "eps_n",
             "rho_bar",
-            "half_gap",
+            "effective_rank",
+            "trace_per_target",
+            "normalized_excess",
+            "rank_factor",
             "excess_risk",
             "lipschitz_bound",
             "excess_risk_bound",
@@ -495,16 +511,14 @@ def plot_post_saturation_frame(
     line_with_band(axes[0], summary, "K", "lambda_r_hat", r"Finite $\lambda_d$", color=BLUE, marker="o", zorder=5)
     dashed_theory(axes[1], summary, "K", "kappa_sq", label="Population")
     line_with_band(axes[1], summary, "K", "kappa_sq_hat", "Finite sample")
-    line_with_band(axes[2], summary, "K", "s_perturbation", "Observed", color=BLUE)
-    axes[2].plot(summary["K"], summary["rho_bar_mean"], color=TEAL, linestyle="--",
-                 linewidth=THEORY_LINE_WIDTH, label=r"$\bar\rho_n$")
-    dashed_theory(axes[2], summary, "K", "half_gap", label=r"$\kappa_K/2$")
+    line_with_band(axes[2], summary, "K", "effective_rank", r"$r_{\mathrm{eff}}(H_K)$", color=BLUE)
+    axes[2].axhline(d, color=TEAL, linewidth=1.35, linestyle="--", label=r"$d$", zorder=2)
     line_with_band(axes[3], summary, "K", "excess_risk", "Excess risk", color=BLUE)
     dashed_theory(axes[3], summary, "K", "lipschitz_bound", label="Lipschitz bound")
     line_with_band(axes[4], summary, "K", "excess_risk", "Excess risk", color=BLUE, zorder=4)
-    dashed_theory(axes[4], summary, "K", "excess_risk_bound", label="Excess-risk bound")
+    dashed_theory(axes[4], summary, "K", "excess_risk_bound", label="Excess-risk bound", color=THEORY, alpha=1)
     line_with_band(axes[5], summary, "K", "population_risk", "Finite sample")
-    dashed_theory(axes[5], summary, "K", "risk_bound", label="Risk bound")
+    dashed_theory(axes[5], summary, "K", "risk_bound", label="Risk bound", color=THEORY, alpha=1)
     for ax in axes:
         ax.set_xscale("log", base=2)
         ticks = [int(x) for x in summary["K"] if x in {64, 128, 256, 512}]
@@ -512,15 +526,18 @@ def plot_post_saturation_frame(
         ax.set_xticklabels([str(x) for x in ticks])
     for ax in axes[:3]:
         ax.tick_params(axis="x", which="major", bottom=True, labelbottom=True)
-    for ax in [axes[0], *axes[2:]]:
+    for ax in [axes[0], *axes[3:]]:
         ax.set_yscale("log")
     axes[1].set_ylim(-0.03, 1.03)
-    axes[2].set_ylim(8e-4, 8.0)
+    axes[2].set_ylim(0, 1.075 * d)
+    axes[2].set_yticks(np.linspace(0, d, 5))
+    axes[5].yaxis.set_minor_formatter(FuncFormatter(lambda y, _: f"{y:.3f}"))
     for ax in axes:
-        add_axis_legend(ax, loc="upper left" if ax is axes[2] else "best")
+        add_axis_legend(ax, loc="lower right" if ax is axes[2] else "best")
     style_axis(axes[0], "Target count $K$", r"Eigenvalues of $T_K^\top T_K$", "(a)")
-    style_axis(axes[1], "Target count $K$", r"$\kappa_K^2(T_K)$", "(b)")
-    style_axis(axes[2], "Target count $K$", "Rel. perturbation", "(c)")
+    style_axis(axes[1], "Target count $K$", "Squared relative gap", "(b)")
+    axes[1].yaxis.labelpad += 3.28125  # Keep the panel widths fixed.
+    style_axis(axes[2], "Target count $K$", "Effective rank", "(c)")
     for ax in axes[:3]:
         ax.xaxis.labelpad = -0.5
     style_axis(axes[3], "Target count $K$", "Per-target excess risk", "(d)")
@@ -743,7 +760,7 @@ def compact_scientific(value: float, precision: int = 1) -> str:
 
 
 def kappa_condition_label(value: float) -> str:
-    return rf"$\kappa_H^2={compact_scientific(value)}$"
+    return rf"$\bar{{\Delta}}_{{K,d}}^{{2}}={compact_scientific(value)}$"
 
 
 def plot_reduction_diagnostics() -> None:
@@ -953,9 +970,13 @@ def plot_predictive_isotropy() -> None:
     add_axis_legend(axes[2])
     add_axis_legend(axes[3])
     style_axis(axes[0], "Eigenvalue index", r"Intrinsic covariance eigenvalues", "(a)")
-    style_axis(axes[1], r"Population $\kappa_H^2$", "Perturbation vs. gap", "(b)")
-    style_axis(axes[2], r"Population $\kappa_H^2$", "Subspace recovery", "(c)")
-    style_axis(axes[3], r"Population $\kappa_H^2$", "Balanced-stack excess MSE", "(d)")
+    style_axis(axes[1], r"Population $\bar{\Delta}_{K,d}^{2}$", "Perturbation vs. gap", "(b)")
+    style_axis(axes[2], r"Population $\bar{\Delta}_{K,d}^{2}$", "Subspace recovery", "(c)")
+    style_axis(axes[3], r"Population $\bar{\Delta}_{K,d}^{2}$", "Balanced-stack excess MSE", "(d)")
+    # Keep the full vertical label within the existing crop.
+    axes[0].yaxis.label.set_y(0.38)
+    for ax in axes[1:]:
+        ax.xaxis.labelpad -= 1  # Offset the extra point of mathtext height.
     save_figure(fig, FIGURES / "exp_predictive_isotropy.pdf")
 
 
