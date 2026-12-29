@@ -759,10 +759,6 @@ def compact_scientific(value: float, precision: int = 1) -> str:
     return rf"{mantissa:.{precision}f}\times 10^{{{exponent}}}"
 
 
-def kappa_condition_label(value: float) -> str:
-    return rf"$\bar{{\Delta}}_{{K,d}}^{{2}}={compact_scientific(value)}$"
-
-
 def plot_reduction_diagnostics() -> None:
     """Appendix diagnostics for Proposition 3.1 and Lemma 3.2."""
 
@@ -851,132 +847,69 @@ def plot_reduction_diagnostics() -> None:
 
 
 def plot_predictive_isotropy() -> None:
-    frame = pd.read_csv(RESULTS / "exp_predictive_isotropy.csv").copy()
-    decays = sorted(frame["spectrum_decay"].unique(), reverse=True)
-    order = {decay: idx for idx, decay in enumerate(decays)}
-    frame["condition"] = frame["spectrum_decay"].map(order)
+    frame = pd.read_csv(RESULTS / "exp_predictive_isotropy.csv")
+    x = "relative_gap_sq"
     summary = mean_sem(
         frame,
-        "condition",
+        x,
         [
             "spectrum_decay",
-            "oracle_relative_conditioning",
-            "relative_conditioning",
             "oracle_trace_h",
-            "trace_h",
             "operator_error_op",
             "oracle_sigma_at_bottleneck_rank",
             "empirical_subspace_bound_clipped",
             "theorem_subspace_error",
-            "theorem_fixed_eval_excess_mse",
-            "per_target_excess_mse",
-            "test_mse",
-            "oracle_test_mse",
+            "risk_gap",
+            "leading_risk_gap",
         ],
-    )
-    summary["kappa_x"] = summary["oracle_relative_conditioning_mean"]
-    summary = summary.sort_values("kappa_x")
+    ).sort_values(x)
 
-    fig, axes_grid = plt.subplots(2, 2, figsize=(5.6, 4.05), constrained_layout=True)
-    axes = list(axes_grid.ravel())
-    colors = [BLUE, TEAL, GOLD, RED]
+    fig, grid = plt.subplots(2, 2, figsize=(5.6, 4.05), constrained_layout=True)
+    a, b, c, d = grid.ravel()
+    colors = [BLUE, TEAL, RED, "#BD6655", GOLD, "#337A79"]
     rank = int(frame["d"].iloc[0])
-    eig_index = np.arange(1, rank + 1)
-    representative_indices = np.unique(
-        np.linspace(0, len(decays) - 1, min(6, len(decays))).round().astype(int)
-    )
-    representative_decays = [decays[idx] for idx in representative_indices]
-    for idx, decay in enumerate(representative_decays):
-        trace_h = float(frame.loc[frame["spectrum_decay"] == decay, "oracle_trace_h"].mean())
-        weights = decay ** np.arange(rank, dtype=float)
-        eigvals = trace_h * weights / np.sum(weights)
-        axes[0].plot(
-            eig_index,
-            eigvals,
-            color=colors[idx % len(colors)],
-            marker="o",
-            markersize=EMPIRICAL_MARKER_SIZE,
-            linewidth=EMPIRICAL_LINE_WIDTH,
-            label=kappa_condition_label(
-                float(frame.loc[frame["spectrum_decay"] == decay, "oracle_relative_conditioning"].mean())
-            ),
+    indices = np.linspace(len(summary) - 1, 0, min(6, len(summary))).round().astype(int)
+    for color, idx in zip(colors, indices):
+        row = summary.iloc[idx]
+        weights = row["spectrum_decay_mean"] ** np.arange(rank)
+        eigvals = row["oracle_trace_h_mean"] * weights / weights.sum()
+        a.plot(
+            np.arange(1, rank + 1), eigvals, color=color, marker="o",
+            markersize=2.4, linewidth=1.3,
+            label="$" + compact_scientific(row[x]) + "$",
         )
-    axes[0].set_yscale("log")
-
-    dashed_theory(
-        axes[1],
-        summary,
-        "kappa_x",
-        "oracle_sigma_at_bottleneck_rank",
-        label=r"Weak signal $\sigma_d(T_K)$",
-    )
-    line_with_band(
-        axes[1],
-        summary,
-        "kappa_x",
-        "operator_error_op",
-        "Operator perturbation",
-        color=BLUE,
-    )
-    line_with_band(
-        axes[2],
-        summary,
-        "kappa_x",
-        "theorem_subspace_error",
-        r"Observed",
-        color=BLUE,
-    )
-    line_with_band(
-        axes[2],
-        summary,
-        "kappa_x",
-        "empirical_subspace_bound_clipped",
-        r"Wedin bound",
-        color=RED,
-        marker="^",
-        zorder=2,
-    )
-    line_with_band_floor(
-        axes[3],
-        summary,
-        "kappa_x",
-        "theorem_fixed_eval_excess_mse",
-        "Finite sample",
-        floor=1e-5,
-        color=BLUE,
-        marker="o",
-    )
-
-    for ax in axes[1:]:
-        ax.set_xscale("log")
-    axes[1].set_yscale("log")
-    axes[3].set_yscale("log")
-    legend = axes[0].legend(
-        frameon=True,
-        framealpha=0.82,
-        edgecolor=GRID,
-        facecolor="white",
-        loc="lower left",
-        ncol=1,
-        fontsize=5.1,
-        borderpad=0.12,
-        handlelength=0.95,
-        handletextpad=0.2,
-        labelspacing=0.1,
-        borderaxespad=0.18,
+    a.set_yscale("log")
+    a.set_xticks(np.linspace(1, rank, min(5, rank), dtype=int))
+    legend = a.legend(
+        loc="lower left", frameon=True, framealpha=0.95, fancybox=False,
+        edgecolor=GRID, facecolor="white", title=r"$\bar{\Delta}_{K,d}^2$",
+        title_fontsize=6.8, fontsize=6.2, borderpad=0.23, handlelength=1.25,
+        handletextpad=0.35, labelspacing=0.11, borderaxespad=0.18,
     )
     legend.get_frame().set_linewidth(0.45)
-    add_axis_legend(axes[1])
-    add_axis_legend(axes[2])
-    add_axis_legend(axes[3])
-    style_axis(axes[0], "Eigenvalue index", r"Intrinsic covariance eigenvalues", "(a)")
-    style_axis(axes[1], r"Population $\bar{\Delta}_{K,d}^{2}$", "Perturbation vs. gap", "(b)")
-    style_axis(axes[2], r"Population $\bar{\Delta}_{K,d}^{2}$", "Subspace recovery", "(c)")
-    style_axis(axes[3], r"Population $\bar{\Delta}_{K,d}^{2}$", "Balanced-stack excess MSE", "(d)")
-    # Keep the full vertical label within the existing crop.
-    axes[0].yaxis.label.set_y(0.38)
-    for ax in axes[1:]:
-        ax.xaxis.labelpad -= 1  # Offset the extra point of mathtext height.
+
+    dashed_theory(b, summary, x, "oracle_sigma_at_bottleneck_rank",
+                  label=r"Weak signal $\sigma_d(T_K)$", color=RED)
+    line_with_band(b, summary, x, "operator_error_op", "Operator perturbation")
+    line_with_band(c, summary, x, "theorem_subspace_error", "Observed")
+    line_with_band(c, summary, x, "empirical_subspace_bound_clipped", "Wedin bound",
+                   color=RED, marker="^", zorder=2)
+    c.set_ylim(0, 1.06)
+
+    # Preserve the exact zero at isotropy and compute the SEM after pairing.
+    line_with_band(d, summary, x, "risk_gap", "Observed")
+    dashed_theory(d, summary, x, "leading_risk_gap", "Leading order", color=GOLD, zorder=4)
+    d.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{1e3 * value:g}"))
+    for ax in (b, c, d):
+        ax.set_xscale("log")
+    add_axis_legend(b, "upper left")
+    add_axis_legend(c, "center")
+    add_axis_legend(d, "upper right")
+    gap_label = r"Squared relative gap $\bar{\Delta}_{K,d}^2$"
+    style_axis(a, "Eigenvalue index", r"Eigenvalues of $H_K$", "(a)")
+    style_axis(b, gap_label, "Signal and perturbation", "(b)")
+    style_axis(c, gap_label, "Subspace error", "(c)")
+    style_axis(d, gap_label, r"Risk gap ($10^{-3}$)", "(d)")
     save_figure(fig, FIGURES / "exp_predictive_isotropy.pdf")
 
 

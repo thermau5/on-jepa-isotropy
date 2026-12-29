@@ -175,7 +175,6 @@ def evaluate_setting(experiment: str, params: dict[str, Any]) -> dict[str, Any]:
     b_ols = ols_fit(problem.z_train, problem.y_train)
     b_rrr = reduced_rank_fit(problem.z_train, problem.y_train, rank=params["d"])
     rrr_effective_rank = effective_rank(singular_values(b_rrr))
-    model_effective_rank = min(rrr_effective_rank, params["d"], spec.r_star)
 
     ols_mse = mse(problem.y_test, predict(problem.z_test, b_ols))
     rrr_mse = mse(problem.y_test, predict(problem.z_test, b_rrr))
@@ -390,8 +389,15 @@ def evaluate_setting(experiment: str, params: dict[str, Any]) -> dict[str, Any]:
     spectral_tail_ratio = spectral_tail(pop_spectrum, params["d"]) / max(
         population_spectral_energy, 1e-12
     )
-    empirical_spectral_tail_ratio = empirical_tail / max(empirical_total_energy, 1e-12)
-    excess_risk_ratio = excess_risk_over_ols / max(empirical_total_energy, 1e-12)
+    if experiment == "bottleneck":
+        # Compare the fitted rank to the population rank and all three curves on the same scale.
+        model_effective_rank = rrr_effective_rank
+        reference_energy = population_spectral_energy
+    else:
+        model_effective_rank = min(rrr_effective_rank, params["d"], spec.r_star)
+        reference_energy = empirical_total_energy
+    empirical_spectral_tail_ratio = empirical_tail / max(reference_energy, 1e-12)
+    excess_risk_ratio = excess_risk_over_ols / max(reference_energy, 1e-12)
     target_rank = min(spec.K * spec.target_dim, spec.r_star, spec.context_dim)
     rank_fraction = recovered_rank / max(target_rank, 1)
     relative_rrr_to_ols = rrr_mse / max(ols_mse, 1e-12)

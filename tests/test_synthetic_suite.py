@@ -189,6 +189,20 @@ def test_theory_diagnostic_columns_are_reported() -> None:
         assert np.isfinite(row[key])
 
 
+def test_bottleneck_measures_rank_and_uses_population_energy() -> None:
+    params = dict(n_train=64, n_test=32, context_dim=10, target_dim=1, K=8, r_star=3,
+                  d=6, alpha=1.0, overlap=0.0, sigma_z=0.3, sigma_y=0.8, seed=1)
+    row = evaluate_setting("bottleneck", params)
+    assert row["model_effective_rank"] == row["rrr_effective_rank"] > params["r_star"]
+    energy = row["population_spectral_energy"]
+    for ratio, value in [
+        ("spectral_tail_ratio", "spectral_tail_proxy"),
+        ("empirical_spectral_tail_ratio", "empirical_spectral_tail"),
+        ("excess_risk_ratio", "excess_risk_over_ols"),
+    ]:
+        np.testing.assert_allclose(row[ratio], row[value] / energy)
+
+
 def test_subspace_error_zero_for_same_subspace() -> None:
     q, _ = np.linalg.qr(np.random.default_rng(0).normal(size=(8, 3)))
     assert subspace_error(q, q) < 1e-10

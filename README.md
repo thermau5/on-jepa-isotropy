@@ -32,7 +32,7 @@ pip install numpy scipy pandas matplotlib scikit-learn pyyaml torch torchvision 
 
 ## Reproducing the paper
 
-The commands below produce every figure and Table 1 of the paper. Run them from the repository root and in order, because later steps read the CSVs of earlier ones. CSVs go to `results/` and figures to `figures/`. All sweeps use seeds 0 to 9, and the completion figures use seed 0.
+The commands below produce every figure and Table 1 of the paper. Run them from the repository root and in order, because later steps read the CSVs of earlier ones. CSVs go to `results/` and figures to `figures/`. Figure 8 uses 128 paired draws (seeds 0 to 127). The other sweeps use seeds 0 to 9, and the completion figures use seed 0.
 
 ```bash
 # 1. Synthetic experiments (Figures 1 and 3 to 10)

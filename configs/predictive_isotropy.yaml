@@ -1,18 +1,15 @@
 base:
   n_train: 1024
-  n_test: 8192
+  n_draws: 128
+  design_seed: 2026
   context_dim: 64
-  target_dim: 1
-  r_star: 24
+  target_dim: 24
+  r_star: 64
   K: 24
   d: 24
-  target_mode: fixed_trace_spectrum
-  subspace_operator: whitened_raw
-  spectrum_trace: 24.0
-  target_strength_slope: 1.0
-  alpha: 1.0
-  overlap: 0.0
-  sigma_z: 0.25
+  # Preserve the previous population trace, 24 / (1 + 0.25^2).
+  spectrum_trace: 22.58823529411765
+  sigma_z: 0.0
   sigma_y: 0.25
 sweep:
   spectrum_decay: [
@@ -20,4 +17,3 @@ sweep:
     0.930, 0.920, 0.910, 0.900, 0.890, 0.880,
     0.870, 0.860, 0.850, 0.840, 0.830, 0.810, 0.780
   ]
-  seed: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
