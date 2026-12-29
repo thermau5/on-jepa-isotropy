@@ -19,6 +19,8 @@ The synthetic experiments use linear-Gaussian data with known population operato
 | `configs/` | Per-experiment YAML configs |
 | `plots/` | Figure generation |
 | `tests/` | pytest suite |
+| `lean/` | Lean 4 proofs of the numbered results, listed in `lean/README.md` |
+| `simulation/` | Monte Carlo check of the expansions in Appendices C.10 and C.11 |
 
 ## Requirements
 
@@ -71,6 +73,16 @@ The synthetic experiments and the 8×8 digits sweep run on a CPU. The MNIST and 
 
 Table 1 summarizes `results/exp_jepa_{task}_cca.csv`. For each regularized objective, we keep the weight with the lowest mean validation latent risk (`table1_runs` in `plots/plot_jepa_diagnostics.py`). We then report the mean and standard error over seeds of `latent_test_mse` (latent risk), `latent_gap` (test–train gap), `pixel_test_mse` and `fg_mse` (pixel and FG MSE, in units of 10⁻²) and `train_seconds` (time). Tables 2 and 3 list the settings in `configs/` and the models in `experiments/`.
 
+## Lean proofs
+
+`lean/` contains a Lean 4 proof of the statement of every numbered result. `lean/README.md` maps each result to its theorem. The build needs [elan](https://github.com/leanprover/elan) and about 10 GB of free memory.
+
+```bash
+cd lean
+lake exe cache get
+lake build
+```
+
 ## Other scripts
 
 These scripts run the pixel-target regularizer experiments and the tests.
@@ -86,5 +98,6 @@ python -m plots.plot_regularizer_digits_samples     # 8x8-digit completions
 python -m plots.plot_regularizer_mnist_samples      # MNIST MLP completions
 python -m plots.plot_regularizer_mnist_gpu_samples  # MNIST CNN completions
 python -m plots.plot_regularizer_cifar_gpu_samples  # CIFAR-10/100 completions
+python simulation/check_c10_c11.py                  # Monte Carlo check of Appendices C.10 and C.11, saved output in simulation/result.txt
 pytest                                              # run tests
 ```
