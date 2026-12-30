@@ -1,6 +1,6 @@
 # On JEPA Isotropy
 
-Code for the NeurIPS paper *On JEPA Isotropy*.
+Code for the NeurIPS 2026 paper [*On JEPA Isotropy*](https://arxiv.org/abs/2612.47036).
 
 ## Abstract
 
@@ -100,4 +100,16 @@ python -m plots.plot_regularizer_mnist_gpu_samples  # MNIST CNN completions
 python -m plots.plot_regularizer_cifar_gpu_samples  # CIFAR-10/100 completions
 python simulation/check_c10_c11.py                  # Monte Carlo check of Appendices C.10 and C.11, saved output in simulation/result.txt
 pytest                                              # run tests
+```
+
+## Citation
+
+```bibtex
+@inproceedings{lin2026on,
+  title={On {JEPA} Isotropy},
+  author={Thomas Y.L. Lin and Han Liu and Jerry Yao-Chieh Hu},
+  booktitle={The Fortieth Annual Conference on Neural Information Processing Systems},
+  year={2026},
+  url={https://arxiv.org/abs/2612.47036}
+}
 ```
